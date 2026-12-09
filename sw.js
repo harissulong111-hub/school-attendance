@@ -1,7 +1,7 @@
 // =========================================================
 // E-Attendance v.3 Service Worker (Network-First App Shell)
 // =========================================================
-const CACHE_NAME = 'e-attendance-v3-shell-1';
+const CACHE_NAME = 'e-attendance-v3-shell-4';
 const APP_SHELL_ASSETS = [
     './',
     './index.html',
