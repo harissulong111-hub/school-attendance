@@ -1,371 +1,218 @@
 <!DOCTYPE html>
-<html lang="th" class="dark">
+<html lang="th">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>สถิติการมาเรียน</title>
+    <link rel="icon" type="image/png" href="logo.png">
+
+    <!-- Anti-FOUC Theme Init (Default: Light Mode Minimal Clean) -->
+    <script>
+        (function() {
+            try {
+                var savedTheme = localStorage.getItem('theme');
+                if (savedTheme === 'dark') {
+                    document.documentElement.classList.add('dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                }
+            } catch (e) {}
+        })();
+    </script>
+
+    <!-- Firebase v10.8.0 Compat -->
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
-    
-    <title>ระบบบันทึกสถิติการมาเรียน โรงเรียนบ้านกาหยี สพป.ปัตตานี 1</title>
-    <link rel="icon" type="image/png" href="logo.png">
+
+    <!-- Suppress Tailwind CDN development warning -->
     <script>
         (function() {
-            const _w = console.warn;
-            console.warn = function(...args) {
-                if (args[0] && typeof args[0] === 'string' && args[0].includes('cdn.tailwindcss.com')) return;
-                _w.apply(console, args);
+            var _w = console.warn;
+            console.warn = function() {
+                if (arguments[0] && typeof arguments[0] === 'string' && arguments[0].indexOf('cdn.tailwindcss.com') !== -1) return;
+                _w.apply(console, arguments);
             };
         })();
     </script>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link class="no-print" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Noto+Sans+Thai:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
             theme: {
                 extend: {
                     fontFamily: {
-                        sans: ['"Plus Jakarta Sans"', 'Noto Sans Thai', 'sans-serif'],
+                        sans: ['"Plus Jakarta Sans"', '"Noto Sans Thai"', 'sans-serif'],
                     },
                     colors: {
+                        cyanbrand: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            400: '#38bdf8',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1'
+                        },
                         premium: {
-                            gold: '#d4af37',
-                            goldLight: '#f3e5ab',
                             darkBg: '#090d16',
-                            cardDark: '#111827',
-                            emerald: '#059669'
+                            cardDark: '#111827'
                         }
-                    },
-                    boxShadow: {
-                        'premium-sm': '0 2px 8px -1px rgba(0, 0, 0, 0.05)',
-                        'premium-md': '0 12px 20px -3px rgba(0, 0, 0, 0.08), 0 4px 12px -2px rgba(0, 0, 0, 0.04)',
-                        'premium-lg': '0 20px 32px -4px rgba(0, 0, 0, 0.15), 0 8px 16px -4px rgba(0, 0, 0, 0.08)',
-                        'glow-emerald': '0 0 15px 2px rgba(16, 185, 129, 0.2)',
-                        'glow-blue': '0 0 20px 2px rgba(59, 130, 246, 0.15)'
                     }
                 }
             }
-        }
+        };
     </script>
-    <style>
-        input[type=number]::-webkit-inner-spin-button, 
-        input[type=number]::-webkit-outer-spin-button { 
-            -webkit-appearance: none !important; 
-            margin: 0 !important; 
-        }
-        input[type=number] {
-            -moz-appearance: textfield !important;
-            appearance: textfield !important;
-            text-align: center !important;
-        }
-        #table-body input {
-            text-align: center !important;
-            padding-left: 0 !important;
-            padding-right: 0 !important;
-        }
 
-        body {
-            font-family: '"Plus Jakarta Sans"', 'Noto Sans Thai', sans-serif;
-            background-color: #090d16;
-        }
+    <!-- Icons, Fonts & Chart.js -->
+    <link class="no-print" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 
-        .dark body {
-            background-color: #090d16;
-            color: #f8fafc;
-        }
-
-        html:not(.dark) body {
-            background-color: #f8fafc;
-            color: #0f172a;
-        }
-        
-        .glass-header {
-            background: rgba(9, 13, 22, 0.85);
-            backdrop-filter: blur(16px);
-        }
-
-        html:not(.dark) .glass-header {
-            background: rgba(255, 255, 255, 0.85);
-            backdrop-filter: blur(16px);
-        }
-
-        /* ตรึงคอลัมน์ชื่อชั้นเรียนสำหรับเวอร์ชันมือถือ */
-        @media (max-width: 639px) {
-            .class-name-td, th.sticky {
-                position: sticky;
-                left: 0;
-                z-index: 10;
-            }
-        }
-
-        @media screen {
-            #batch-print-virtual-deck {
-                display: none !important;
-            }
-        }
-
-        /* รูปแบบการซ่อนและจัดวางเมื่อสั่งพิมพ์ (Mobile & Desktop 100% Parity Print Rules) */
-        @media print {
-            @page {
-                size: A4 landscape !important;
-                margin: 8mm 12mm !important; 
-            }
-            
-            * {
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
-            }
-
-            nav, button, #user-role-badge, .no-print, #attendanceChart-container, #live-clock-container, footer, .web-only-header, #batch-print-modal, #mobile-tools-modal, .fixed.bottom-0 {
-                display: none !important;
-            }
-
-            body {
-                background: white !important;
-                color: black !important;
-                padding: 0 !important;
-                margin: 0 !important;
-            }
-
-            /* ล้างค่า sticky positioning บนมือถือขณะพิมพ์ เพื่อให้ตารางเรียงสวยตรงกับเดสก์ท็อป 100% */
-            .class-name-td, th.sticky {
-                position: static !important;
-                left: auto !important;
-                background: transparent !important;
-                box-shadow: none !important;
-            }
-
-            #batch-print-virtual-deck:not(.hidden) {
-                display: block !important;
-            }
-
-            #batch-print-virtual-deck:not(.hidden) * {
-                display: revert !important;
-            }
-
-            /* ซ่อนเนื้อหาหลักขณะสั่งพิมพ์ Batch Print */
-            #main-render-area.hidden,
-            #main-render-area.hidden *,
-            #main-render-area[style*="display: none"],
-            #main-render-area[style*="display: none"] *,
-            #main-render-area[style*="display:none"],
-            #main-render-area[style*="display:none"] * {
-                display: none !important;
-            }
-
-            main:not(.hidden), #main-render-area:not(.hidden) {
-                padding: 0 !important;
-                margin: 0 !important;
-                max-width: 100% !important;
-                width: 100% !important;
-            }
-
-            #main-render-area > div.grid {
-                display: none !important;
-            }
-
-            .bg-white, .dark\:bg-premium-cardDark {
-                background: white !important;
-                border: none !important;
-                box-shadow: none !important;
-            }
-
-            .print-header-zone {
-                display: block !important;
-                text-align: center;
-                margin-bottom: 15px;
-                color: black;
-            }
-
-            .print-header-zone h2 {
-                font-size: 20px !important;
-                font-weight: bold !important;
-                margin: 0;
-            }
-
-            .print-header-zone p {
-                font-size: 15px !important;
-                font-weight: bold !important;
-                margin: 2px 0 0 0;
-            }
-
-            .overflow-x-auto {
-                overflow: visible !important;
-                width: 100% !important;
-                max-width: 100% !important;
-            }
-
-            table {
-                border: 1px solid #000 !important;
-                border-collapse: collapse !important;
-                width: 100% !important;
-            }
-
-            th, td {
-                border: 1px solid #000 !important;
-                color: black !important;
-                padding: 4px 2px !important;
-                font-size: 14px !important;
-                text-align: center !important;
-            }
-
-            th {
-                background-color: #fff !important;
-                font-weight: bold !important;
-            }
-
-            .class-percentage, .hide-on-print { 
-                display: none !important; 
-            }
-
-            .print-training-cell {
-                display: table-cell !important;
-                text-align: left !important;
-                vertical-align: top !important;
-                padding: 8px 10px !important;
-                font-size: 14px !important;
-                line-height: 2.1 !important;
-                color: #000 !important;
-                border-left: 1px solid #000 !important;
-                border-right: 1px solid #000 !important;
-            }
-
-            td, td input, span {
-                color: #000000 !important;
-                -webkit-text-fill-color: #000000 !important;
-            }
-
-            td input {
-                border: none !important;
-                background: transparent !important;
-                box-shadow: none !important;
-                padding: 0 !important;
-                width: auto !important;
-                text-align: center !important;
-            }
-
-            .print-signatures-zone {
-                display: block !important;
-                margin-top: 30px !important;
-                width: 100% !important;
-            }
-
-            .print-signatures-zone > div {
-                display: flex !important;
-                justify-content: space-between !important;
-                width: 100% !important;
-                font-size: 14px !important;
-                color: black !important;
-            }
-
-            .print-row-total {
-                display: table-cell !important;
-            }
-
-            /* กฎแบ่งหน้าพิมพ์ PDF สำหรับ Batch Print */
-            .batch-print-page {
-                page-break-after: always !important;
-                break-after: page !important;
-                padding-top: 4mm !important;
-                box-sizing: border-box !important;
-            }
-        }
-
-        .print-header-zone, .print-signatures-zone {
-            display: none;
-        }
-
-        .thai-date-wrapper {
-            position: relative;
-        }
-        .thai-date-display {
-            position: absolute;
-            left: 48px;
-            top: 50%;
-            transform: translateY(-50%);
-            pointer-events: none;
-            z-index: 5;
-            font-size: 0.875rem;
-        }
-
-        #record-date::-webkit-datetime-edit,
-        #record-date::-webkit-inner-spin-button,
-        #record-date::-webkit-clear-button {
-            display: none;
-        }
-        
-        #record-date::-webkit-calendar-picker-indicator {
-            position: absolute;
-            right: 12px;
-            top: 50%;
-            transform: translateY(-50%);
-            opacity: 0.6;
-            cursor: pointer;
-        }
-    </style>
+    <!-- Shared Design System & Print Rules -->
+    <link rel="stylesheet" href="styles.css">
 </head>
-<body class="selection:bg-blue-500 selection:text-white min-h-screen flex flex-col justify-between">
+<body class="selection:bg-sky-500 selection:text-white min-h-screen flex flex-col justify-between">
 
-    <div id="login-overlay" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden no-print">
-        <div class="bg-white dark:bg-premium-cardDark border border-slate-200/60 dark:border-slate-800/80 rounded-3xl p-8 max-w-md w-full shadow-premium-lg relative overflow-hidden">
-            <div class="absolute -top-10 -right-10 w-32 h-32 bg-blue-500/10 rounded-full blur-2xl pointer-events-none"></div>
-            <div class="flex items-center space-x-3 mb-6">
-                <img src="logo.png" alt="โลโก้โรงเรียนบ้านกาหยี" class="w-12 h-12 object-contain drop-shadow-md">
-                <div>
-                    <h3 class="text-xl font-extrabold text-slate-800 dark:text-white tracking-tight">เข้าสู่ระบบครูผู้ดูแล</h3>
-                    <p class="text-xs text-slate-400 font-medium">โรงเรียนบ้านกาหยี สพป.ปัตตานี เขต 1</p>
+    <!-- Toast Notification Stack -->
+    <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto z-[70] flex flex-col gap-2.5 sm:w-[360px] pointer-events-none no-print"></div>
+
+    <!-- Custom Confirm Dialog -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-950/50 dark:bg-slate-950/75 backdrop-blur-sm z-[65] flex items-center justify-center p-4 hidden no-print" role="dialog" aria-modal="true">
+        <div class="glass-modal rounded-3xl p-6 max-w-sm w-full animate-modal-pop">
+            <div class="flex items-start gap-3.5">
+                <div id="confirm-icon-wrap" class="w-10 h-10 rounded-2xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0 text-base">
+                    <i id="confirm-icon" class="fa-solid fa-circle-question"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <h3 id="confirm-title" class="text-base font-bold text-slate-900 dark:text-white">ยืนยันการทำรายการ</h3>
+                    <p id="confirm-message" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed whitespace-pre-line"></p>
                 </div>
             </div>
-            <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+            <div class="flex justify-end gap-2.5 mt-6">
+                <button type="button" id="confirm-cancel-btn" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors">
+                    ยกเลิก
+                </button>
+                <button type="button" id="confirm-ok-btn" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 transition-all shadow-sm active:scale-[0.98]">
+                    ยืนยัน
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Login Gate Overlay -->
+    <div id="login-overlay" class="fixed inset-0 bg-slate-900/45 dark:bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden no-print">
+        <div class="glass-modal rounded-3xl p-7 sm:p-8 max-w-md w-full relative overflow-hidden animate-modal-pop">
+            <div class="absolute -top-16 -right-16 w-44 h-44 bg-sky-400/15 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="absolute -bottom-16 -left-16 w-40 h-40 bg-cyan-400/10 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div class="flex items-center gap-3.5 mb-6 relative">
+                <div class="w-12 h-12 rounded-2xl bg-sky-50 dark:bg-sky-950/60 border border-sky-200/70 dark:border-sky-800/60 flex items-center justify-center p-1.5 shadow-sm">
+                    <img src="logo.png" alt="โลโก้โรงเรียนบ้านกาหยี" class="w-full h-full object-contain">
+                </div>
                 <div>
-                    <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">อีเมลผู้ใช้งาน</label>
+                    <div class="flex items-center gap-2">
+                        <h3 class="text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">เข้าสู่ระบบ E-Attendance</h3>
+                        <span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">v.3</span>
+                    </div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">โรงเรียนบ้านกาหยี สพป.ปัตตานี เขต 1</p>
+                </div>
+            </div>
+
+            <div id="protocol-warning-banner" class="hidden mb-4 p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 text-xs leading-relaxed relative">
+                <p class="font-bold flex items-center gap-1.5 mb-1">
+                    <i class="fa-solid fa-triangle-exclamation text-amber-500"></i>
+                    ตรวจพบการเปิดไฟล์แบบ Local (file://)
+                </p>
+                <p class="text-[11px] opacity-90">
+                    ระบบ Firebase Auth ไม่รองรับการเข้าสู่ระบบผ่าน <code class="font-mono font-bold">file://</code> กรุณาเปิดผ่าน Web Server เช่น <code class="font-mono font-bold">http://localhost:5500</code> หรือ Live Server
+                </p>
+            </div>
+
+            <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4 relative">
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">อีเมลผู้ใช้งาน</label>
                     <div class="relative">
-                        <i class="fa-solid fa-envelope text-slate-400 absolute left-4 top-4 text-sm"></i>
-                        <input type="email" id="login-email" required placeholder="admin@bankayee.ac.th" class="w-full bg-slate-100 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/60 rounded-xl py-3.5 pl-11 pr-4 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none text-slate-800 dark:text-white transition-all font-medium">
+                        <i class="fa-regular fa-envelope text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 text-sm"></i>
+                        <input type="email" id="login-email" required autocomplete="email" placeholder="admin@bankayee.ac.th"
+                            class="w-full bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700/80 rounded-xl py-3 pl-10 pr-4 text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:border-sky-500 focus:ring-4 focus:ring-sky-500/15 transition-all">
                     </div>
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">รหัสผ่านบัญชี</label>
+                    <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">รหัสผ่านบัญชี</label>
                     <div class="relative">
-                        <i class="fa-solid fa-key text-slate-400 absolute left-4 top-4 text-sm"></i>
-                        <input type="password" id="login-password" required placeholder="••••••••" class="w-full bg-slate-100 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/60 rounded-xl py-3.5 pl-11 pr-4 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none text-slate-800 dark:text-white transition-all font-medium">
+                        <i class="fa-solid fa-lock text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 text-sm"></i>
+                        <input type="password" id="login-password" required autocomplete="current-password" placeholder="••••••••"
+                            class="w-full bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700/80 rounded-xl py-3 pl-10 pr-11 text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:border-sky-500 focus:ring-4 focus:ring-sky-500/15 transition-all">
+                        <button type="button" onclick="togglePasswordVisibility()" class="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors" aria-label="แสดงหรือซ่อนรหัสผ่าน">
+                            <i id="login-eye-icon" class="fa-regular fa-eye text-sm"></i>
+                        </button>
                     </div>
                 </div>
-                <button type="submit" class="w-full py-4 bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-sm rounded-xl transition-all active:scale-[0.98]">
-                    ลงชื่อเข้าใช้งาน
+                <button type="submit" id="login-submit-btn"
+                    class="w-full py-3.5 bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm rounded-xl shadow-sm hover:shadow-md transition-all active:scale-[0.98] flex items-center justify-center gap-2 mt-2">
+                    <i class="fa-solid fa-arrow-right-to-bracket"></i>
+                    <span>ลงชื่อเข้าใช้งาน</span>
                 </button>
             </form>
         </div>
     </div>
 
     <div>
-        <nav class="no-print border-b border-slate-200/50 dark:border-slate-800/50 sticky top-0 z-40 transition-all duration-300 glass-header">
-            <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-                <div class="flex justify-between items-center h-16 sm:h-20">
-                    <div class="flex items-center space-x-2.5 sm:space-x-3 group cursor-pointer">
-                        <img src="logo.png" alt="โลโก้โรงเรียนบ้านกาหยี" class="w-10 h-10 sm:w-12 sm:h-12 object-contain drop-shadow-md transition-transform duration-300 group-hover:scale-105">
-                        <div>
-                            <span class="font-black text-base sm:text-xl bg-gradient-to-r from-slate-900 via-blue-600 to-emerald-500 dark:from-white dark:via-blue-400 dark:to-emerald-400 bg-clip-text text-transparent tracking-tight">ข้อมูลสถิติการมาเรียน</span>
-                            <p class="text-[9px] sm:text-[10px] text-slate-400 font-extrabold tracking-widest uppercase">Bankayee School</p>
+        <!-- Sticky Minimal Glass Header -->
+        <nav class="no-print border-b sticky top-0 z-40 glass-surface transition-colors duration-300">
+            <div class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8">
+                <div class="flex justify-between items-center h-16 sm:h-[70px] gap-2">
+                    <!-- Brand -->
+                    <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/60 p-1 shadow-sm shrink-0 flex items-center justify-center">
+                            <img src="logo.png" alt="โลโก้โรงเรียนบ้านกาหยี" class="w-full h-full object-contain">
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2">
+                                <span class="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white tracking-tight truncate">สถิติการมาเรียน</span>
+                                <span class="hidden sm:inline-flex items-center px-2 py-0.5 text-[10px] font-bold rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">v.3</span>
+                            </div>
+                            <p class="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate">โรงเรียนบ้านกาหยี สพป.ปัตตานี เขต 1</p>
                         </div>
                     </div>
-                    <div class="flex items-center space-x-2 sm:space-x-4">
-                        <div id="live-clock-container" class="hidden sm:flex flex-col text-right px-4 border-r border-slate-200 dark:border-slate-800">
-                            <span id="live-time" class="text-sm font-black text-blue-600 dark:text-blue-400 tracking-wider">00:00:00</span>
-                            <span id="live-date" class="text-[10px] font-bold text-slate-400">วัน... ที่ .. ม.ค. ....</span>
+
+                    <!-- Right Toolbar -->
+                    <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+                        <!-- Live Clock (Desktop/Tablet) -->
+                        <div id="live-clock-container" class="hidden lg:flex flex-col text-right pr-3 border-r border-slate-200/80 dark:border-slate-800">
+                            <span id="live-time" class="text-xs font-extrabold text-sky-600 dark:text-sky-400 tracking-wider tabular-nums">00:00:00</span>
+                            <span id="live-date" class="text-[10px] font-medium text-slate-500 dark:text-slate-400">กำลังโหลดวันที่...</span>
                         </div>
 
-                        <span id="user-role-badge" class="px-2.5 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold rounded-xl bg-slate-100 text-slate-700 border border-slate-200/60 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 shadow-premium-sm flex items-center gap-1.5 sm:gap-2">
-                            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                            <i class="fa-solid fa-user-check text-emerald-500"></i><span id="current-user-name" class="truncate max-w-[100px] sm:max-w-none">กำลังเช็คสิทธิ์...</span>
+                        <!-- Record Status Pill -->
+                        <span id="record-status-pill" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-slate-100/90 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700/60">
+                            <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                            <span>รอตรวจสอบ</span>
                         </span>
-                        <button onclick="toggleDarkMode()" class="p-2 sm:p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 dark:text-amber-400 transition-all duration-200 shadow-premium-sm hidden sm:block">
+
+                        <!-- User Role Badge -->
+                        <span id="user-role-badge" class="px-2.5 sm:px-3 py-1.5 text-[11px] font-semibold rounded-xl bg-slate-100/90 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-slate-700/60 flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                            <span id="current-user-name" class="truncate max-w-[88px] sm:max-w-[150px]">กำลังเช็คสิทธิ์...</span>
+                        </span>
+
+                        <!-- TV Dashboard Link (Desktop) -->
+                        <a href="dashboard.html" target="_blank" rel="noopener"
+                            class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/50 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/60 transition-colors"
+                            title="เปิดหน้าจอ TV Dashboard">
+                            <i class="fa-solid fa-tv text-[11px]"></i>
+                            <span>TV Board</span>
+                        </a>
+
+                        <!-- Light / Dark Theme Toggle (All Screens) -->
+                        <button type="button" onclick="toggleDarkMode()" aria-label="สลับโหมดสีหน้าจอ"
+                            class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-amber-400 border border-slate-200/70 dark:border-slate-700/60 flex items-center justify-center transition-all active:scale-95">
                             <i class="fa-solid fa-moon text-sm" id="theme-icon"></i>
                         </button>
-                        <button onclick="handleLogout()" class="no-print p-2 sm:p-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/30 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 transition-all duration-200 shadow-premium-sm hidden sm:block" title="ออกจากระบบ">
+
+                        <!-- Logout (Desktop) -->
+                        <button type="button" onclick="handleLogout()" title="ออกจากระบบ" aria-label="ออกจากระบบ"
+                            class="hidden sm:flex w-9 h-9 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/70 text-rose-600 dark:text-rose-400 border border-rose-200/60 dark:border-rose-900/50 items-center justify-center transition-all active:scale-95">
                             <i class="fa-solid fa-right-from-bracket text-sm"></i>
                         </button>
                     </div>
@@ -373,244 +220,380 @@
             </div>
         </nav>
 
-        <main id="main-render-area" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 pb-28 sm:pb-10">
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-8">
-                <div class="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div class="bg-white dark:bg-premium-cardDark p-5 rounded-2xl border border-slate-200/60 dark:border-slate-800/80 shadow-premium-md flex items-center justify-between transition-all duration-300 hover:-translate-y-1 hover:shadow-premium-lg">
-                        <div>
-                            <p class="text-xs text-slate-400 uppercase tracking-wider font-bold">นักเรียนทั้งหมด</p>
-                            <h3 class="text-2xl font-black mt-2 tracking-tight text-slate-800 dark:text-white" id="dash-total">0 <span class="text-xs font-normal text-slate-400">คน</span></h3>
+        <!-- Main Workspace -->
+        <main id="main-render-area" class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-3.5 pb-4 sm:pt-7 sm:pb-4">
+
+            <!-- Quick Actions & Date Control Bar (Teachers & Executives) -->
+            <section id="quick-actions-bar" class="no-print apple-card rounded-2xl p-2.5 sm:px-4 sm:py-3 mb-3.5 sm:mb-5 animate-fade-up stagger-1">
+                <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+                    <!-- Left / Row 1: Date Navigation & Submitter Status -->
+                    <div class="flex items-center justify-between xl:justify-start gap-2 min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <div class="flex items-center gap-1 bg-slate-100/90 dark:bg-slate-800/70 p-1 rounded-xl border border-slate-200/70 dark:border-slate-700/60 h-9">
+                                <button type="button" onclick="shiftRecordDate(-1)" title="วันก่อนหน้า"
+                                    class="w-7 h-7 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-colors">
+                                    <i class="fa-solid fa-chevron-left text-[11px]"></i>
+                                </button>
+                                <div class="thai-date-wrapper flex items-center gap-2 px-2.5 h-7 rounded-lg bg-white dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-700/70 shadow-sm min-w-[158px] sm:min-w-[168px]">
+                                    <i class="fa-regular fa-calendar text-sky-600 dark:text-sky-400 text-xs shrink-0"></i>
+                                    <span id="thai-date-text" class="text-slate-800 dark:text-white font-bold text-xs truncate flex-1">กำลังโหลด...</span>
+                                    <i class="fa-solid fa-caret-down text-slate-400 text-[10px] shrink-0"></i>
+                                    <input type="date" id="record-date" onchange="loadAttendanceData(); updateThaiDateDisplay(this.value);" class="absolute inset-0 opacity-0 w-full h-full cursor-pointer z-10">
+                                </div>
+                                <button type="button" onclick="shiftRecordDate(1)" title="วันถัดไป"
+                                    class="w-7 h-7 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-colors">
+                                    <i class="fa-solid fa-chevron-right text-[11px]"></i>
+                                </button>
+                            </div>
+
+                            <button type="button" onclick="jumpToToday()"
+                                class="h-9 px-3 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-slate-700/60 transition-all whitespace-nowrap active:scale-95">
+                                วันนี้
+                            </button>
                         </div>
-                        <div class="w-11 h-11 bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400 rounded-xl flex items-center justify-center text-base no-print shadow-premium-sm"><i class="fa-solid fa-users"></i></div>
+
+                        <span id="submitted-by-badge" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 pl-1.5 min-w-0">
+                            <i class="fa-regular fa-clock text-sky-500 shrink-0"></i>
+                            <span id="submitted-by-text" class="truncate max-w-[180px] xl:max-w-[155px]">พร้อมบันทึกข้อมูล</span>
+                        </span>
                     </div>
-                    <div class="bg-white dark:bg-premium-cardDark p-5 rounded-2xl border border-slate-200/60 dark:border-slate-800/80 shadow-premium-md flex items-center justify-between transition-all duration-300 hover:-translate-y-1 hover:shadow-premium-lg">
-                        <div>
-                            <p class="text-xs text-slate-400 uppercase tracking-wider font-bold">มาเรียนวันนี้</p>
-                            <h3 class="text-2xl font-black mt-2 tracking-tight text-emerald-500" id="dash-present">0 <span class="text-xs font-normal text-slate-400">(0.00%)</span></h3>
+
+                    <!-- Right / Row 2: Segmented Tools Dock + Primary Teacher Actions -->
+                    <div class="hidden sm:flex flex-wrap md:flex-nowrap items-center justify-between xl:justify-end gap-2 shrink-0">
+                        <!-- Unified Utility & Executive Dock -->
+                        <div class="inline-flex items-center bg-slate-100/90 dark:bg-slate-800/70 p-1 rounded-xl border border-slate-200/70 dark:border-slate-700/60 gap-0.5 h-9">
+                            <button type="button" onclick="openBatchPrintModal()" title="พิมพ์รายงานช่วงวันที่ (Batch Print)"
+                                class="px-2.5 h-7 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700/90 hover:text-slate-900 dark:hover:text-white hover:shadow-sm transition-all flex items-center gap-1.5 whitespace-nowrap">
+                                <i class="fa-solid fa-layer-group text-sky-600 dark:text-sky-400 text-[11px]"></i>
+                                <span>พิมพ์ช่วงวันที่</span>
+                            </button>
+                            <button type="button" onclick="exportMonthlyReportToExcel()" title="ส่งออกรายงาน Excel ประจำเดือน"
+                                class="px-2.5 h-7 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700/90 hover:text-slate-900 dark:hover:text-white hover:shadow-sm transition-all flex items-center gap-1.5 whitespace-nowrap">
+                                <i class="fa-solid fa-file-excel text-emerald-600 dark:text-emerald-400 text-[11px]"></i>
+                                <span>Excel</span>
+                            </button>
+                            <button type="button" onclick="openStudentMasterModal()" title="จัดการข้อมูลจำนวนนักเรียนตั้งต้น"
+                                class="px-2.5 h-7 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700/90 hover:text-slate-900 dark:hover:text-white hover:shadow-sm transition-all flex items-center gap-1.5 whitespace-nowrap">
+                                <i class="fa-solid fa-user-gear text-slate-500 dark:text-slate-400 text-[11px]"></i>
+                                <span>ตั้งค่านักเรียน</span>
+                            </button>
                         </div>
-                        <div class="w-11 h-11 bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400 rounded-xl flex items-center justify-center text-base no-print shadow-premium-sm"><i class="fa-solid fa-calendar-check"></i></div>
+
+                        <!-- Primary Teacher Actions -->
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="fillAllPresent()"
+                                class="h-9 px-3.5 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:hover:bg-emerald-950/70 dark:text-emerald-400 border border-emerald-200/70 dark:border-emerald-800/50 transition-all flex items-center gap-1.5 whitespace-nowrap active:scale-[0.98]">
+                                <i class="fa-solid fa-check-double text-[11px]"></i>
+                                <span>มาครบทั้งหมด</span>
+                            </button>
+                            <button type="button" id="btn-save-desktop" onclick="saveAttendanceData()"
+                                class="h-9 px-4 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white shadow-sm hover:shadow transition-all flex items-center gap-1.5 whitespace-nowrap active:scale-[0.98]">
+                                <i class="fa-solid fa-cloud-arrow-up text-[11px]"></i>
+                                <span>บันทึกข้อมูล</span>
+                            </button>
+                        </div>
                     </div>
-                    <div class="bg-white dark:bg-premium-cardDark p-5 rounded-2xl border border-slate-200/60 dark:border-slate-800/80 shadow-premium-md flex items-center justify-between transition-all duration-300 hover:-translate-y-1 hover:shadow-premium-lg">
-                        <div>
-                            <p class="text-xs text-slate-400 uppercase tracking-wider font-bold">รวมขาดเรียนทั้งหมด</p>
-                            <h3 class="text-2xl font-black mt-2 tracking-tight text-rose-500" id="dash-absent">0 <span class="text-xs font-normal text-slate-400">คน</span></h3>
+                </div>
+            </section>
+
+            <!-- KPI Summary Cards (Mobile Compact 2x2 Bento | Desktop 4-Col) -->
+            <section id="kpi-summary-grid" class="no-print grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 mb-3.5 sm:mb-5">
+                <!-- Card 1: Total Students -->
+                <div class="apple-card apple-card-interactive rounded-2xl p-3 sm:p-5 flex flex-col justify-between animate-fade-up stagger-1">
+                    <div class="flex items-start justify-between gap-2 sm:gap-3">
+                        <div class="min-w-0">
+                            <p class="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">นักเรียนทั้งหมด</p>
+                            <h3 class="text-xl sm:text-3xl font-extrabold mt-1 sm:mt-2 tracking-tight text-slate-900 dark:text-white tabular-nums leading-tight" id="dash-total">
+                                0 <span class="text-[11px] sm:text-xs font-medium text-slate-400">คน</span>
+                            </h3>
                         </div>
-                        <div class="w-11 h-11 bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400 rounded-xl flex items-center justify-center text-base no-print shadow-premium-sm"><i class="fa-solid fa-user-xmark"></i></div>
+                        <div class="w-7 h-7 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/15 flex items-center justify-center text-xs sm:text-sm shrink-0">
+                            <i class="fa-solid fa-users"></i>
+                        </div>
                     </div>
-                    <div class="bg-white dark:bg-premium-cardDark p-5 rounded-2xl border border-slate-200/60 dark:border-slate-800/80 shadow-premium-md grid grid-cols-2 gap-2 transition-all duration-300 hover:-translate-y-1 hover:shadow-premium-lg">
-                        <div class="border-r border-slate-200/60 dark:border-slate-800/80 pr-2 flex flex-col justify-center">
-                            <p class="text-[10px] text-slate-400 uppercase tracking-wider font-bold">นักเรียนชายขาด</p>
-                            <h4 class="text-lg font-black mt-1 text-rose-500" id="dash-male-absent">0 <span class="text-[10px] font-normal text-slate-400">(0.00%)</span></h4>
+                    <p id="dash-gender-split" class="text-[10px] sm:text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-2 sm:mt-3 pt-2 sm:pt-3 border-t border-slate-100 dark:border-slate-800/80 tabular-nums truncate">
+                        ชาย 0 คน • หญิง 0 คน
+                    </p>
+                </div>
+
+                <!-- Card 2: Present Today -->
+                <div class="apple-card apple-card-interactive rounded-2xl p-3 sm:p-5 flex flex-col justify-between animate-fade-up stagger-2">
+                    <div class="flex items-start justify-between gap-2 sm:gap-3">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1 sm:gap-2">
+                                <p class="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">มาเรียนวันนี้</p>
+                                <span id="dash-present-delta" class="hidden px-1 sm:px-1.5 py-0.5 rounded-md text-[9px] sm:text-[10px] font-bold tabular-nums shrink-0"></span>
+                            </div>
+                            <h3 class="text-xl sm:text-3xl font-extrabold mt-1 sm:mt-2 tracking-tight text-emerald-600 dark:text-emerald-400 tabular-nums leading-tight" id="dash-present">
+                                0 <span class="text-[10px] sm:text-xs font-semibold text-emerald-500/80">(0.00%)</span>
+                            </h3>
                         </div>
-                        <div class="pl-2 flex flex-col justify-center">
-                            <p class="text-[10px] text-slate-400 uppercase tracking-wider font-bold">นักเรียนหญิงขาด</p>
-                            <h4 class="text-lg font-black mt-1 text-pink-500" id="dash-female-absent">0 <span class="text-[10px] font-normal text-slate-400">(0.00%)</span></h4>
+                        <div class="w-7 h-7 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/15 flex items-center justify-center text-xs sm:text-sm shrink-0">
+                            <i class="fa-solid fa-user-check"></i>
+                        </div>
+                    </div>
+                    <div class="mt-2 sm:mt-3 pt-2 sm:pt-3 border-t border-slate-100 dark:border-slate-800/80">
+                        <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                            <div id="dash-present-bar" class="h-full bg-gradient-to-r from-sky-500 to-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
                         </div>
                     </div>
                 </div>
 
-                <div id="attendanceChart-container" class="lg:col-span-3 bg-white dark:bg-premium-cardDark p-5 rounded-2xl border border-slate-200/60 dark:border-slate-800/80 shadow-premium-md flex flex-col justify-between transition-all duration-300 hover:shadow-premium-lg">
-                    <div class="text-center mb-2">
-                        <h3 class="text-xs font-extrabold text-slate-800 dark:text-white tracking-tight flex items-center justify-center gap-1.5">
-                            <i class="fa-solid fa-chart-pie text-indigo-500"></i> สัดส่วนสถิติภาพรวมประจำวัน
-                        </h3>
-                        <p class="text-[10px] text-slate-400 mt-0.5">อัปเดตสัดส่วนสถิติแบบเรียลไทม์</p>
-                    </div>
-                    <div class="relative w-full h-44 flex justify-center items-center my-auto">
-                        <canvas id="attendanceChart"></canvas>
-                    </div>
-                </div>
-
-                <div class="hidden sm:flex lg:col-span-3 bg-white dark:bg-premium-cardDark p-5 rounded-2xl border border-slate-200/60 dark:border-slate-800/80 shadow-premium-md flex-col justify-between transition-all duration-300 hover:shadow-premium-lg">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">วันที่บันทึกสถิติ</label>
-                        <div class="thai-date-wrapper relative flex items-center bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/80 rounded-xl px-3 py-2.5 h-11 shadow-premium-sm transition-all focus-within:border-blue-500">
-                            <i class="fa-solid fa-calendar-days text-blue-500 text-sm mr-2.5 pointer-events-none flex-shrink-0"></i>
-                            <span id="thai-date-text" class="text-slate-800 dark:text-white font-extrabold text-xs pointer-events-none flex-grow tracking-wide">กำลังโหลด...</span>
-                            <i class="fa-regular fa-calendar-check text-slate-400 text-xs pointer-events-none flex-shrink-0"></i>
-                            <input type="date" id="record-date" onchange="loadAttendanceData(); updateThaiDateDisplay(this.value);" class="absolute inset-0 opacity-0 w-full h-full cursor-pointer z-10">
+                <!-- Card 3: Total Absent -->
+                <div class="apple-card apple-card-interactive rounded-2xl p-3 sm:p-5 flex flex-col justify-between animate-fade-up stagger-3">
+                    <div class="flex items-start justify-between gap-2 sm:gap-3">
+                        <div class="min-w-0">
+                            <p class="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">ขาดเรียนทั้งหมด</p>
+                            <h3 class="text-xl sm:text-3xl font-extrabold mt-1 sm:mt-2 tracking-tight text-rose-600 dark:text-rose-400 tabular-nums leading-tight" id="dash-absent">
+                                0 <span class="text-[10px] sm:text-xs font-semibold text-rose-500/80">(0.00%)</span>
+                            </h3>
+                        </div>
+                        <div class="w-7 h-7 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/15 flex items-center justify-center text-xs sm:text-sm shrink-0">
+                            <i class="fa-solid fa-user-xmark"></i>
                         </div>
                     </div>
-                    <div class="mt-3 no-print">
-                        <button onclick="fillAllPresent()" class="w-full py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:hover:bg-emerald-950/70 dark:text-emerald-400 font-bold text-xs rounded-xl border border-emerald-200/20 transition-all flex items-center justify-center space-x-1.5 shadow-sm active:scale-[0.98]">
-                            <i class="fa-solid fa-check-double"></i> <span>มาครบทั้งหมด</span>
-                        </button>
+                    <div class="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800/80 sm:hidden">
+                        <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                            <div id="dash-absent-bar-mobile" class="h-full bg-rose-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
                     </div>
-                    <button onclick="openBatchPrintModal()" class="no-print mt-2 w-full py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-xs rounded-xl shadow-premium-sm transition-all flex items-center justify-center space-x-1.5 active:scale-[0.98]">
-                        <i class="fa-solid fa-print text-xs"></i> <span>พิมพ์รายงานช่วงวันที่ (Batch Print)</span>
-                    </button>
-                    <button onclick="exportMonthlyReportToExcel()" class="no-print mt-2 w-full py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs rounded-xl shadow-premium-sm transition-all flex items-center justify-center space-x-1.5 active:scale-[0.98]">
-                        <i class="fa-solid fa-file-excel text-xs"></i> <span>ส่งออกรายงาน Excel (ประจำเดือน)</span>
-                    </button>
-                    <button onclick="openStudentMasterModal()" class="no-print mt-2 w-full py-2.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-indigo-700 hover:from-blue-500 hover:to-indigo-600 text-white font-bold text-xs rounded-xl shadow-premium-sm transition-all flex items-center justify-center space-x-1.5 active:scale-[0.98]">
-                        <i class="fa-solid fa-user-gear text-xs"></i> <span>จัดการข้อมูลนักเรียน (Admin)</span>
-                    </button>
+                    <p id="dash-absent-pct" class="hidden sm:block text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-3 pt-3 border-t border-slate-100 dark:border-slate-800/80 tabular-nums">
+                        คิดเป็นร้อยละ 0.00% ของทั้งหมด
+                    </p>
                 </div>
+
+                <!-- Card 4: Absent Male / Female Breakdown -->
+                <div class="apple-card apple-card-interactive rounded-2xl p-3 sm:p-5 flex flex-col justify-between animate-fade-up stagger-4">
+                    <div class="flex items-center justify-between mb-1 sm:mb-2">
+                        <p class="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">ขาดเรียนแยกเพศ</p>
+                        <span class="hidden sm:inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">ช / ญ</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5 sm:gap-3 my-auto py-0.5 sm:py-1">
+                        <div class="pr-1.5 sm:pr-2 border-r border-slate-100 dark:border-slate-800">
+                            <p class="text-[10px] sm:text-[11px] font-semibold text-slate-400 flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span> ชาย
+                            </p>
+                            <h4 class="text-base sm:text-xl font-extrabold mt-0.5 sm:mt-1 text-rose-600 dark:text-rose-400 tabular-nums leading-tight" id="dash-male-absent">
+                                0 <span class="block sm:inline text-[9px] sm:text-[10px] font-medium text-slate-400">(0.00%)</span>
+                            </h4>
+                        </div>
+                        <div class="pl-0.5 sm:pl-1">
+                            <p class="text-[10px] sm:text-[11px] font-semibold text-slate-400 flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 rounded-full bg-pink-500"></span> หญิง
+                            </p>
+                            <h4 class="text-base sm:text-xl font-extrabold mt-0.5 sm:mt-1 text-pink-600 dark:text-pink-400 tabular-nums leading-tight" id="dash-female-absent">
+                                0 <span class="block sm:inline text-[9px] sm:text-[10px] font-medium text-slate-400">(0.00%)</span>
+                            </h4>
+                        </div>
+                    </div>
+                    <p class="hidden sm:block text-[11px] font-medium text-slate-400 mt-2 pt-2.5 border-t border-slate-100 dark:border-slate-800/80">
+                        คำนวณสัดส่วนเทียบยอดชาย-หญิง
+                    </p>
+                </div>
+            </section>
+
+            <!-- Mobile Swipe Hint for Analytics -->
+            <div class="no-print flex items-center justify-between lg:hidden mb-2 px-0.5">
+                <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                    <i class="fa-solid fa-chart-simple text-sky-500"></i> สถิติและกราฟภาพรวม
+                </span>
+                <span class="text-[10px] font-semibold text-sky-600 dark:text-sky-400 flex items-center gap-1">
+                    ปัดซ้าย-ขวาเพื่อดูกราฟ <i class="fa-solid fa-arrow-right text-[9px]"></i>
+                </span>
             </div>
 
-            <div class="bg-white dark:bg-premium-cardDark rounded-3xl border border-slate-200/60 dark:border-slate-800/60 shadow-premium-lg overflow-hidden transition-all duration-300">
-                
+            <!-- Interactive Analytics Charts (Mobile Horizontal Swipe | Desktop 3-Col Grid) -->
+            <section id="analytics-charts-section" class="no-print flex overflow-x-auto snap-x snap-mandatory no-scrollbar gap-3 pb-1 -mx-3.5 px-3.5 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0 lg:pb-0 lg:overflow-visible lg:grid lg:grid-cols-12 lg:gap-4 mb-4 sm:mb-6">
+                <!-- Chart 1: Doughnut Overview -->
+                <div id="attendanceChart-container" class="min-w-[82vw] sm:min-w-[330px] lg:min-w-0 snap-center lg:col-span-4 apple-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between animate-fade-up stagger-3">
+                    <div class="flex items-center justify-between mb-2 sm:mb-3">
+                        <div>
+                            <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white tracking-tight">สัดส่วนภาพรวมวันนี้</h3>
+                            <p class="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400">คลิกหรือชี้กราฟเพื่อดูรายละเอียด</p>
+                        </div>
+                        <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center text-xs">
+                            <i class="fa-solid fa-chart-pie"></i>
+                        </span>
+                    </div>
+                    <div class="relative w-full h-36 sm:h-44 flex justify-center items-center my-1">
+                        <canvas id="attendanceChart"></canvas>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                            <span id="chart-center-pct" class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums tracking-tight">0%</span>
+                            <span class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">มาเรียน</span>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 mt-2.5 sm:mt-3 pt-2.5 sm:pt-3 border-t border-slate-100 dark:border-slate-800/80 text-xs">
+                        <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30">
+                            <span class="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-medium text-[11px] sm:text-xs">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>มาเรียน
+                            </span>
+                            <span id="chart-legend-present" class="font-bold text-emerald-600 dark:text-emerald-400 tabular-nums text-[11px] sm:text-xs">0 (0.0%)</span>
+                        </div>
+                        <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/30">
+                            <span class="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-medium text-[11px] sm:text-xs">
+                                <span class="w-2 h-2 rounded-full bg-rose-500"></span>ขาดเรียน
+                            </span>
+                            <span id="chart-legend-absent" class="font-bold text-rose-600 dark:text-rose-400 tabular-nums text-[11px] sm:text-xs">0 (0.0%)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chart 2: Per-Grade Interactive Bar Chart -->
+                <div id="gradeBarChart-container" class="min-w-[82vw] sm:min-w-[330px] lg:min-w-0 snap-center lg:col-span-4 apple-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between animate-fade-up stagger-4">
+                    <div class="flex items-center justify-between mb-2 sm:mb-3">
+                        <div>
+                            <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white tracking-tight">สถิติรายระดับชั้น (อ.1–ป.6)</h3>
+                            <p class="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400">คลิกแท่งชั้นเรียนเพื่อเลื่อนไปยังแถวข้อมูล</p>
+                        </div>
+                        <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center text-xs">
+                            <i class="fa-solid fa-chart-column"></i>
+                        </span>
+                    </div>
+                    <div class="relative w-full h-44 sm:h-52 flex-1">
+                        <canvas id="gradeBarChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Chart 3: Attendance Trend Line/Area Chart -->
+                <div id="trendChart-container" class="min-w-[82vw] sm:min-w-[330px] lg:min-w-0 snap-center lg:col-span-4 apple-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between animate-fade-up stagger-5">
+                    <div class="flex items-start justify-between gap-2 mb-2 sm:mb-3">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white tracking-tight">แนวโน้มการมาเรียน</h3>
+                                <span id="trend-avg-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/10 text-sky-600 dark:text-sky-400 tabular-nums">เฉลี่ย -%</span>
+                            </div>
+                            <p class="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400">ข้อมูลย้อนหลังจากระบบคลาวด์</p>
+                        </div>
+                        <div class="segmented-control shrink-0">
+                            <button type="button" onclick="setTrendRange(7)" id="trend-btn-7" class="segmented-btn active">7 วัน</button>
+                            <button type="button" onclick="setTrendRange(14)" id="trend-btn-14" class="segmented-btn">14 วัน</button>
+                            <button type="button" onclick="setTrendRange(30)" id="trend-btn-30" class="segmented-btn">เดือนนี้</button>
+                        </div>
+                    </div>
+                    <div class="relative w-full h-44 sm:h-52 flex-1">
+                        <canvas id="trendChart"></canvas>
+                        <div id="trend-empty-state" class="hidden absolute inset-0 flex flex-col items-center justify-center text-center px-4">
+                            <i class="fa-solid fa-chart-line text-slate-300 dark:text-slate-700 text-2xl mb-1.5"></i>
+                            <p class="text-xs font-medium text-slate-400">กำลังรอข้อมูลประวัติย้อนหลัง</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Attendance Entry & Table Card -->
+            <section id="attendance-entry-section" class="apple-card rounded-3xl overflow-hidden animate-fade-up stagger-6">
+
+                <!-- Print Official Header (Hidden on screen) -->
                 <div class="print-header-zone">
                     <h2>สถิตินักเรียนประจำวัน โรงเรียนบ้านกาหยี</h2>
                     <p>สำนักงานเขตพื้นที่การศึกษาประถมศึกษาปัตตานี เขต 1</p>
                     <p id="print-thai-date-header" style="font-weight: bold; margin-top: 2px;">วัน.......................ที่..............เดือน.........................................พ.ศ................</p>
                 </div>
 
-                <div class="p-6 border-b border-slate-200/60 dark:border-slate-800/80 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-slate-50/50 dark:bg-slate-900/20 web-only-header">
-                    <div>
-                        <h2 class="text-xl font-extrabold tracking-tight text-slate-800 dark:text-white">ตารางสรุปจำแนกรายชั้นเรียน</h2>
-                        <p class="text-xs text-slate-400 mt-0.5">จำนวนนักเรียนที่มาเรียนจริงในแต่ละวันแยกตามระดับชั้น</p>
+                <!-- Web Header + Daily Lunch Menu Input -->
+                <div class="p-5 sm:p-6 border-b border-slate-200/70 dark:border-slate-800/80 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-slate-50/60 dark:bg-slate-900/30 web-only-header no-print">
+                    <div class="w-full lg:w-auto">
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">ตารางสรุปจำแนกรายชั้นเรียน</h2>
+                            <span id="entry-progress-badge" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 tabular-nums">0/9 ชั้น</span>
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">กรอกจำนวนนักเรียนที่มาเรียนจริงแยกชาย-หญิง ระบบจะคำนวณขาดเรียนและร้อยละอัตโนมัติ</p>
                     </div>
-                    <div class="w-full sm:w-[580px]">
-                        <label class="block text-xs font-black text-amber-500 dark:text-amber-400 mb-1.5 flex items-center gap-1.5 uppercase tracking-wider">
-                            <i class="fa-solid fa-utensils text-amber-500"></i> เมนูอาหารประจำวัน
+
+                    <!-- Daily Food Menu Input -->
+                    <div class="w-full lg:w-[460px]">
+                        <label for="daily-note" class="block text-[11px] font-bold text-amber-600 dark:text-amber-400 mb-1.5 flex items-center justify-between uppercase tracking-wider">
+                            <span class="flex items-center gap-1.5"><i class="fa-solid fa-utensils"></i> เมนูอาหารประจำวัน</span>
+                            <span class="text-[10px] font-medium normal-case text-slate-400">จำเป็นต้องระบุก่อนบันทึก</span>
                         </label>
                         <div class="relative">
-                            <i class="fa-solid fa-bowl-food text-amber-500/70 absolute left-3.5 top-3.5 text-sm"></i>
-                            <input type="text" id="daily-note" placeholder="ระบุเมนูอาหารวันนี้ (เช่น 1.ก๋วยเตี๋ยวเย็นตาโฟ 2.ขนมปังหลากรส)" class="w-full bg-slate-50 dark:bg-slate-800/60 border border-slate-300/80 dark:border-slate-700/80 rounded-2xl py-2.5 pl-10 pr-4 text-sm font-extrabold text-slate-900 dark:text-white print:text-black outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15 transition-all shadow-premium-sm">
+                            <i class="fa-solid fa-bowl-food text-amber-500/80 absolute left-3.5 top-1/2 -translate-y-1/2 text-sm"></i>
+                            <input type="text" id="daily-note" placeholder="ระบุเมนูอาหารวันนี้ (เช่น 1.ก๋วยเตี๋ยวเย็นตาโฟ 2.ขนมปัง)"
+                                class="w-full bg-white dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80 rounded-xl py-2.5 pl-10 pr-9 text-sm font-semibold text-slate-900 dark:text-white outline-none focus:border-sky-500 focus:ring-4 focus:ring-sky-500/15 transition-all shadow-sm">
+                            <button type="button" onclick="clearDailyNote()" title="ล้างข้อความ" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs">
+                                <i class="fa-solid fa-circle-xmark"></i>
+                            </button>
                         </div>
                     </div>
                 </div>
-                
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse">
+
+                <!-- Standard Attendance Table (Desktop, Mobile & Print) -->
+                <div id="table-view-wrapper" class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse tabular-nums">
                         <thead>
-                            <tr class="bg-slate-50/70 dark:bg-slate-800/40 text-slate-800 dark:text-slate-400 font-bold text-xs uppercase border-b border-slate-300">
-                                <th class="p-2 border text-center sticky left-0 bg-slate-100 dark:bg-slate-800 z-20 shadow-sm" rowspan="2" style="width: 55px;">ชั้น</th>
-                                <th class="p-1 border text-center" colspan="3" style="white-space: nowrap; font-size: 12.5px;">จำนวนนักเรียนทั้งหมด</th>
-                                <th class="p-1 border text-center" colspan="3" style="white-space: nowrap; font-size: 12.5px;">จำนวนนักเรียนที่มาเรียนวันนี้</th>
-                                <th class="p-1 border text-center" colspan="3" style="white-space: nowrap; font-size: 12.5px;">จำนวนนักเรียนที่ขาดเรียนวันนี้</th>
-                                <th class="p-2 border text-center hide-on-print" rowspan="2" style="width: 105px;">ร้อยละการมาเรียน</th>
+                            <tr class="bg-slate-50/90 dark:bg-slate-800/50 text-slate-700 dark:text-slate-300 font-bold text-xs uppercase border-b border-slate-200/80 dark:border-slate-800">
+                                <th class="p-2.5 border border-slate-200/80 dark:border-slate-800 text-center sticky-col bg-slate-100 dark:bg-slate-800 z-20" rowspan="2" style="width: 60px;">ชั้น</th>
+                                <th class="p-1.5 border border-slate-200/80 dark:border-slate-800 text-center" colspan="3" style="white-space: nowrap; font-size: 12px;">จำนวนนักเรียนทั้งหมด</th>
+                                <th class="p-1.5 border border-slate-200/80 dark:border-slate-800 text-center text-sky-700 dark:text-sky-300" colspan="3" style="white-space: nowrap; font-size: 12px;">จำนวนนักเรียนที่มาเรียนวันนี้</th>
+                                <th class="p-1.5 border border-slate-200/80 dark:border-slate-800 text-center text-rose-700 dark:text-rose-300" colspan="3" style="white-space: nowrap; font-size: 12px;">จำนวนนักเรียนที่ขาดเรียนวันนี้</th>
+                                <th class="p-2.5 border border-slate-200/80 dark:border-slate-800 text-center hide-on-print" rowspan="2" style="width: 110px;">ร้อยละมาเรียน</th>
                                 <th class="p-2 border text-center print-row-total" rowspan="2" style="width: 380px; display: none;">อบรมนักเรียน</th>
                             </tr>
-                            <tr class="bg-slate-50/70 dark:bg-slate-800/40 text-slate-800 dark:text-slate-400 font-bold text-xs border-b border-slate-300">
-                                <th class="p-1 border text-center" style="width: 52px;">ชาย</th>
-                                <th class="p-1 border text-center" style="width: 52px;">หญิง</th>
-                                <th class="p-1 border text-center" style="width: 52px;">รวม</th>
-                                <th class="p-1 border text-center" style="width: 52px;">ชาย</th>
-                                <th class="p-1 border text-center" style="width: 52px;">หญิง</th>
-                                <th class="p-1 border text-center" style="width: 52px;">รวม</th>
-                                <th class="p-1 border text-center" style="width: 52px;">ชาย</th>
-                                <th class="p-1 border text-center" style="width: 52px;">หญิง</th>
-                                <th class="p-1 border text-center" style="width: 52px;">รวม</th>
+                            <tr class="bg-slate-50/70 dark:bg-slate-800/30 text-slate-600 dark:text-slate-400 font-semibold text-xs border-b border-slate-200/80 dark:border-slate-800">
+                                <th class="p-1.5 border border-slate-200/80 dark:border-slate-800 text-center" style="width: 54px;">ชาย</th>
+                                <th class="p-1.5 border border-slate-200/80 dark:border-slate-800 text-center" style="width: 54px;">หญิง</th>
+                                <th class="p-1.5 border border-slate-200/80 dark:border-slate-800 text-center" style="width: 54px;">รวม</th>
+                                <th class="p-1.5 border border-slate-200/80 dark:border-slate-800 text-center text-sky-600 dark:text-sky-400" style="width: 58px;">ชาย</th>
+                                <th class="p-1.5 border border-slate-200/80 dark:border-slate-800 text-center text-pink-600 dark:text-pink-400" style="width: 58px;">หญิง</th>
+                                <th class="p-1.5 border border-slate-200/80 dark:border-slate-800 text-center text-emerald-600 dark:text-emerald-400" style="width: 58px;">รวม</th>
+                                <th class="p-1.5 border border-slate-200/80 dark:border-slate-800 text-center text-rose-600 dark:text-rose-400" style="width: 54px;">ชาย</th>
+                                <th class="p-1.5 border border-slate-200/80 dark:border-slate-800 text-center text-rose-600 dark:text-rose-400" style="width: 54px;">หญิง</th>
+                                <th class="p-1.5 border border-slate-200/80 dark:border-slate-800 text-center text-rose-600 dark:text-rose-400" style="width: 54px;">รวม</th>
                             </tr>
                         </thead>
-                        <tbody id="table-body" class="text-sm divide-y divide-slate-100 dark:divide-slate-800">
+                        <tbody id="table-body" class="text-sm divide-y divide-slate-100 dark:divide-slate-800/80">
                         </tbody>
-                        
-                        <script>
-                            window.onbeforeprint = function() {
-                                const virtualDeck = document.getElementById('batch-print-virtual-deck');
-                                if (virtualDeck && (!virtualDeck.classList.contains('hidden') || virtualDeck.children.length > 0)) {
-                                    return;
-                                }
-
-                                document.querySelectorAll('.print-row-total').forEach(el => el.style.setProperty('display', 'table-cell', 'important'));
-                                
-                                const targetDateVal = document.getElementById('record-date').value || new Date().toISOString().split('T')[0];
-                                document.title = "รายงานสถิติการมาเรียน_" + targetDateVal;
-
-                                const tbody = document.getElementById('table-body');
-                                const rows = document.querySelectorAll('#table-body tr');
-                                rows.forEach((row, index) => {
-                                    if (index === 0) {
-                                        const td = document.createElement('td');
-                                        td.className = 'print-training-cell';
-                                        td.setAttribute('rowspan', (rows.length).toString());
-                                        let dotsStr = ""; for(let i=0; i<10; i++){ dotsStr += "........................................................................................................................<br>"; }
-                                        td.innerHTML = dotsStr;
-                                        row.appendChild(td);
-                                    }
-                                });
-
-                                const presentDashText = document.getElementById('dash-present').innerText;
-                                const percentMatch = presentDashText.match(/\(([^)]+)%\)/);
-                                const currentTotalPercent = percentMatch ? percentMatch[1] + "%" : "0.00%";
-
-                                // 1 & 3. ดึงยอดจากแถวรวมอัตโนมัติ และนำค่าเมนูอาหารประจำวันจาก daily-note ไปใส่ไว้หลังข้อความหมายเหตุเวลาสั่งพิมพ์
-                                const noteValue = document.getElementById('daily-note').value || '';
-                                
-                                if(!document.getElementById('print-extra-row')) {
-                                    const tr = document.createElement('tr');
-                                    tr.id = "print-extra-row";
-                                    tr.innerHTML = `
-                                        <td class="p-2 border font-bold text-left" colspan="4">ร้อยละของนักเรียนที่มาเรียน</td>
-                                        <td class="p-1 border"></td><td class="p-1 border"></td>
-                                        <td class="p-1 border font-bold text-center bg-slate-50">${currentTotalPercent}</td>
-                                        <td class="p-1 border"></td><td class="p-1 border"></td><td class="p-1 border"></td>
-                                        <td class="p-2 border print-training-cell" style="vertical-align: middle;">
-                                            <strong>หมายเหตุ</strong> <span style="font-weight: bold; color: black !important;">${noteValue}</span>
-                                        </td>
-                                    `;
-                                    tbody.appendChild(tr);
-                                }
-                            };
-                            
-                            window.onafterprint = function() {
-                                const virtualDeck = document.getElementById('batch-print-virtual-deck');
-                                if (virtualDeck) {
-                                    virtualDeck.classList.add('hidden');
-                                    virtualDeck.innerHTML = '';
-                                }
-
-                                const mainArea = document.getElementById('main-render-area');
-                                if (mainArea) {
-                                    mainArea.classList.remove('hidden');
-                                    mainArea.style.display = '';
-                                }
-
-                                document.querySelectorAll('.print-row-total').forEach(el => el.style.display = 'none');
-                                document.querySelectorAll('.print-training-cell').forEach(el => el.remove());
-                                const extraRow = document.getElementById('print-extra-row');
-                                if (extraRow) extraRow.remove();
-
-                                document.title = "ระบบบันทึกสถิติการมาเรียน โรงเรียนบ้านกาหยี สพป.ปัตตานี 1";
-                            };
-                        </script>
                     </table>
                 </div>
 
+                <!-- Print Signatures Zone (Hidden on screen) -->
                 <div class="print-signatures-zone px-4 pb-4" style="margin-top: 25px; width: 100% !important;">
                     <div style="display: flex !important; justify-content: space-between !important; width: 100% !important; font-size: 14px !important; color: black !important;">
-                        
                         <div style="width: 48% !important; display: flex !important; flex-direction: column !important; gap: 20px !important; text-align: left !important;">
                             <div>ลงชื่อ............................................................ครูเวร</div>
                             <div>ลงชื่อ............................................................ครูเวร</div>
                             <div>ลงชื่อ............................................................ครูเวร</div>
                         </div>
-                        
                         <div style="width: 48% !important; display: flex !important; flex-direction: column !important; gap: 15px !important; align-items: flex-start !important; padding-left: 30px !important;">
                             <div>ลงชื่อ............................................................ผู้บริหาร</div>
                             <div style="font-weight: bold; margin-top: 0px;">วันที่............เดือน.........................................พ.ศ................</div>
                         </div>
-
                     </div>
                 </div>
 
-                <div class="py-3 px-6 bg-slate-50/50 dark:bg-slate-900/20 border-t border-slate-200/50 dark:border-slate-800/80 flex justify-end no-print">
-                    <button onclick="saveAttendanceData()" class="px-8 py-3 bg-gradient-to-r from-blue-600 via-indigo-600 to-indigo-700 hover:from-blue-500 hover:to-indigo-600 text-white font-extrabold text-sm rounded-xl shadow-premium-md hover:shadow-glow-emerald transition-all duration-300 flex items-center space-x-2 active:scale-[0.98]">
-                        <i class="fa-solid fa-cloud-arrow-up"></i> <span>บันทึกข้อมูลลงระบบ</span>
+                <!-- Card Footer Action Bar -->
+                <div class="py-3.5 px-5 sm:px-6 bg-slate-50/70 dark:bg-slate-900/30 border-t border-slate-200/70 dark:border-slate-800/80 flex justify-end no-print web-only-footer">
+                    <button type="button" id="btn-save-footer" onclick="saveAttendanceData()"
+                        class="w-full sm:w-auto px-6 py-2.5 bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm rounded-xl shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2 active:scale-[0.98]">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                        <span>บันทึกข้อมูลลงระบบ</span>
                     </button>
                 </div>
-            </div>
+            </section>
         </main>
     </div>
 
-    <div id="student-master-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden no-print">
-        <div class="bg-white dark:bg-premium-cardDark w-full max-w-2xl p-6 rounded-3xl border border-slate-200/50 dark:border-slate-800/60 shadow-premium-lg max-h-[90vh] overflow-y-auto">
-            <div class="flex justify-between items-center mb-4 border-b border-slate-200/60 dark:border-slate-800/80 pb-3">
-                <h3 class="text-base font-black text-slate-800 dark:text-white flex items-center gap-2">
-                    <i class="fa-solid fa-user-gear text-blue-500"></i> จัดการข้อมูลจำนวนนักเรียนตั้งต้น (โรงเรียนบ้านกาหยี)
+    <!-- Modal: Student Master Setup -->
+    <div id="student-master-modal" class="fixed inset-0 bg-slate-950/50 dark:bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden no-print">
+        <div class="glass-modal w-full max-w-2xl p-6 rounded-3xl max-h-[90vh] overflow-y-auto animate-modal-pop">
+            <div class="flex justify-between items-center mb-3 border-b border-slate-200/70 dark:border-slate-800/80 pb-3">
+                <h3 class="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                    <span class="w-8 h-8 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center text-sm"><i class="fa-solid fa-user-gear"></i></span>
+                    จัดการข้อมูลจำนวนนักเรียนตั้งต้น
                 </h3>
-                <button onclick="closeStudentMasterModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"><i class="fa-solid fa-xmark text-lg"></i></button>
+                <button type="button" onclick="closeStudentMasterModal()" class="w-8 h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center justify-center transition-colors">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
             </div>
-            <p class="text-xs text-slate-400 mb-4">คุณครูสามารถปรับปรุงยอดจำนวนนักเรียน ชาย-หญิง ทั้งหมดที่มีสิทธิ์เรียนจริง ณ ปัจจุบันได้ที่นี่ (ระบบจะบันทึกขึ้นคลาวด์และนำไปใช้คำนวณอัตโนมัติ)</p>
-            
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
+                ปรับปรุงยอดจำนวนนักเรียน ชาย-หญิง ทั้งหมดที่มีสิทธิ์เรียนจริง ณ ปัจจุบัน (บันทึกขึ้นคลาวด์และนำไปใช้คำนวณอัตโนมัติทุกวัน)
+            </p>
+
             <form onsubmit="saveStudentMasterData(event)" class="space-y-4">
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="student-master-form-container"></div>
-                <div class="flex justify-end gap-3 pt-4 border-t border-slate-200/50 dark:border-slate-800/80 mt-4">
-                    <button type="button" onclick="closeStudentMasterModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs rounded-xl transition-all">ยกเลิก</button>
-                    <button type="submit" class="px-5 py-2 bg-gradient-to-r from-blue-600 via-indigo-600 to-indigo-700 hover:from-blue-500 hover:to-indigo-600 text-white font-bold text-xs rounded-xl shadow-premium-sm transition-all flex items-center gap-1.5 active:scale-[0.98]">
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3" id="student-master-form-container"></div>
+                <div class="flex justify-end gap-2.5 pt-4 border-t border-slate-200/70 dark:border-slate-800/80 mt-4">
+                    <button type="button" onclick="closeStudentMasterModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs rounded-xl transition-all">ยกเลิก</button>
+                    <button type="submit" id="btn-save-master" class="px-5 py-2 bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs rounded-xl shadow-sm transition-all flex items-center gap-1.5 active:scale-[0.98]">
                         <i class="fa-solid fa-floppy-disk"></i> บันทึกข้อมูลตั้งต้น
                     </button>
                 </div>
@@ -618,27 +601,33 @@
         </div>
     </div>
 
-    <div id="batch-print-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden no-print">
-        <div class="bg-white dark:bg-premium-cardDark w-full max-w-md p-6 rounded-3xl border border-slate-200/50 dark:border-slate-800/60 shadow-premium-lg">
-            <div class="flex justify-between items-center mb-4 border-b border-slate-200/60 dark:border-slate-800/80 pb-3">
-                <h3 class="text-base font-black text-slate-800 dark:text-white flex items-center gap-2">
-                    <i class="fa-solid fa-print text-purple-500"></i> พิมพ์รายงานสรุปเป็นช่วงวันที่ (Batch Print)
+    <!-- Modal: Batch Print -->
+    <div id="batch-print-modal" class="fixed inset-0 bg-slate-950/50 dark:bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden no-print">
+        <div class="glass-modal w-full max-w-md p-6 rounded-3xl animate-modal-pop">
+            <div class="flex justify-between items-center mb-3 border-b border-slate-200/70 dark:border-slate-800/80 pb-3">
+                <h3 class="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                    <span class="w-8 h-8 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center text-sm"><i class="fa-solid fa-print"></i></span>
+                    พิมพ์รายงานช่วงวันที่ (Batch Print)
                 </h3>
-                <button onclick="closeBatchPrintModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"><i class="fa-solid fa-xmark text-lg"></i></button>
+                <button type="button" onclick="closeBatchPrintModal()" class="w-8 h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center justify-center transition-colors">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
             </div>
-            <p class="text-xs text-slate-400 mb-4">เลือกระยะเวลาวันที่เริ่มต้นและวันสิ้นสุดที่ต้องการพิมพ์ (ระบบจะดึงและพิมพ์เฉพาะวันที่ได้ลงบันทึกข้อมูลจริงเท่านั้น โดยจะข้ามเสาร์-อาทิตย์ และวันหยุดที่ไม่ได้รับการลงบันทึกให้อัตโนมัติ)</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
+                เลือกช่วงวันที่เริ่มต้นและวันสิ้นสุด ระบบจะพิมพ์เฉพาะวันที่มีการบันทึกข้อมูลจริง (ข้ามวันหยุดและวันเสาร์-อาทิตย์ให้อัตโนมัติ)
+            </p>
             <div class="space-y-4">
                 <div>
-                    <label class="block text-xs font-bold text-slate-400 uppercase mb-1">วันที่เริ่มต้น</label>
-                    <input type="date" id="print-start-date" class="w-full bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/80 rounded-xl p-3 text-sm font-semibold outline-none text-slate-800 dark:text-white focus:border-purple-500">
+                    <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase mb-1.5">วันที่เริ่มต้น</label>
+                    <input type="date" id="print-start-date" class="w-full bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700/80 rounded-xl p-3 text-sm font-semibold outline-none text-slate-900 dark:text-white focus:border-sky-500 focus:ring-4 focus:ring-sky-500/15 transition-all">
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-slate-400 uppercase mb-1">วันที่สิ้นสุด</label>
-                    <input type="date" id="print-end-date" class="w-full bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/80 rounded-xl p-3 text-sm font-semibold outline-none text-slate-800 dark:text-white focus:border-purple-500">
+                    <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase mb-1.5">วันที่สิ้นสุด</label>
+                    <input type="date" id="print-end-date" class="w-full bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700/80 rounded-xl p-3 text-sm font-semibold outline-none text-slate-900 dark:text-white focus:border-sky-500 focus:ring-4 focus:ring-sky-500/15 transition-all">
                 </div>
-                <div class="flex justify-end gap-3 pt-4 border-t border-slate-200/50 dark:border-slate-800/80">
-                    <button type="button" onclick="closeBatchPrintModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs rounded-xl transition-all">ยกเลิก</button>
-                    <button type="button" onclick="printBatchReportPDF()" class="px-5 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-xs rounded-xl shadow-premium-sm transition-all flex items-center gap-1.5 active:scale-[0.98]">
+                <div class="flex justify-end gap-2.5 pt-4 border-t border-slate-200/70 dark:border-slate-800/80">
+                    <button type="button" onclick="closeBatchPrintModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs rounded-xl transition-all">ยกเลิก</button>
+                    <button type="button" onclick="printBatchReportPDF()" class="px-5 py-2 bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs rounded-xl shadow-sm transition-all flex items-center gap-1.5 active:scale-[0.98]">
                         <i class="fa-solid fa-print"></i> เริ่มพิมพ์รายงาน
                     </button>
                 </div>
@@ -646,180 +635,106 @@
         </div>
     </div>
 
+    <!-- Batch Print Virtual Deck -->
     <div id="batch-print-virtual-deck" class="hidden"></div>
 
-    <!-- 📱 Mobile Bottom Tab Bar (เฉพาะมือถือ hidden บน sm) -->
-    <div class="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200/80 dark:border-slate-800/80 px-3 py-2 sm:hidden flex justify-around items-center no-print shadow-[0_-8px_30px_rgb(0,0,0,0.12)]">
-        <button onclick="scrollToSection('main-render-area')" class="flex flex-col items-center justify-center py-1 px-2.5 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 active:scale-95 transition-all">
-            <i class="fa-solid fa-chart-pie text-lg"></i>
+    <!-- Mobile Bottom Tab Bar (Mobile & Narrow Tablet < md) -->
+    <div class="mobile-bottom-nav fixed bottom-0 left-0 right-0 z-40 glass-surface border-t px-2 pt-1.5 pb-safe md:hidden flex justify-around items-center no-print shadow-[0_-8px_30px_rgba(15,23,42,0.08)]">
+        <button type="button" onclick="scrollToSection('main-render-area', this)" class="mobile-nav-item flex flex-col items-center justify-center py-1 px-2 text-sky-600 dark:text-sky-400 active:scale-95 transition-all">
+            <i class="fa-solid fa-house text-base"></i>
             <span class="text-[10px] font-bold mt-0.5">ภาพรวม</span>
         </button>
 
-        <button onclick="scrollToSection('table-body')" class="flex flex-col items-center justify-center py-1 px-2.5 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 active:scale-95 transition-all">
-            <i class="fa-solid fa-table-list text-lg"></i>
-            <span class="text-[10px] font-bold mt-0.5">เช็คชื่อ</span>
+        <button type="button" onclick="scrollToSection('analytics-charts-section', this)" class="mobile-nav-item flex flex-col items-center justify-center py-1 px-2 text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 active:scale-95 transition-all">
+            <i class="fa-solid fa-chart-line text-base"></i>
+            <span class="text-[10px] font-semibold mt-0.5">สถิติ</span>
         </button>
 
-        <!-- 🗓️ ปุ่มเลือกวันที่สำหรับมือถือ (แทนที่ปุ่มมาครบ/บันทึกเดิมเพื่อกันเผลอไปกด) -->
-        <div class="relative flex flex-col items-center justify-center py-1 px-3 bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 rounded-xl border border-blue-200/40 dark:border-blue-800/40 active:scale-95 transition-all cursor-pointer">
-            <i class="fa-solid fa-calendar-days text-base text-blue-500"></i>
-            <span class="text-[10px] font-extrabold mt-0.5 text-blue-700 dark:text-blue-300 truncate max-w-[85px]" id="mobile-date-btn-text">เลือกวันที่</span>
+        <button type="button" onclick="scrollToSection('attendance-entry-section', this)" class="mobile-nav-item flex flex-col items-center justify-center py-1 px-2 text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 active:scale-95 transition-all">
+            <i class="fa-solid fa-clipboard-check text-base"></i>
+            <span class="text-[10px] font-semibold mt-0.5">เช็คชื่อ</span>
+        </button>
+
+        <!-- Mobile Date Picker Pill -->
+        <div class="relative flex flex-col items-center justify-center py-1.5 px-3 bg-sky-500/10 text-sky-700 dark:text-sky-300 rounded-xl border border-sky-500/20 active:scale-95 transition-all cursor-pointer">
+            <i class="fa-regular fa-calendar text-sm text-sky-600 dark:text-sky-400"></i>
+            <span class="text-[10px] font-bold mt-0.5 truncate max-w-[78px] tabular-nums" id="mobile-date-btn-text">เลือกวันที่</span>
             <input type="date" id="mobile-record-date" onchange="syncMobileDate(this.value)" class="absolute inset-0 opacity-0 w-full h-full cursor-pointer z-10">
         </div>
 
-        <button onclick="openMobileToolsModal()" class="flex flex-col items-center justify-center py-1 px-2.5 text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 active:scale-95 transition-all">
-            <i class="fa-solid fa-bars text-lg"></i>
-            <span class="text-[10px] font-bold mt-0.5">เมนู</span>
+        <button type="button" onclick="openMobileToolsModal()" class="mobile-nav-item flex flex-col items-center justify-center py-1 px-2 text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 active:scale-95 transition-all">
+            <i class="fa-solid fa-bars text-base"></i>
+            <span class="text-[10px] font-semibold mt-0.5">เมนู</span>
         </button>
     </div>
 
-    <!-- 📱 Mobile Tools Sheet Modal (เฉพาะมือถือ) -->
-    <div id="mobile-tools-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-end sm:hidden hidden no-print transition-all duration-300">
-        <div class="bg-white dark:bg-premium-cardDark w-full p-6 rounded-t-3xl border-t border-slate-200/50 dark:border-slate-800/60 shadow-premium-lg space-y-3 max-h-[85vh] overflow-y-auto">
-            <div class="flex justify-between items-center pb-2 border-b border-slate-200/60 dark:border-slate-800/80 mb-2">
-                <h3 class="text-base font-black text-slate-800 dark:text-white flex items-center gap-2">
-                    <i class="fa-solid fa-sliders text-blue-500"></i> เครื่องมือและเมนูเพิ่มเติม
+    <!-- Mobile Tools Slide-Up Sheet -->
+    <div id="mobile-tools-modal" onclick="if(event.target === this) closeMobileToolsModal()" class="fixed inset-0 bg-slate-950/50 dark:bg-slate-950/75 backdrop-blur-sm z-50 flex items-end md:hidden hidden no-print">
+        <div class="glass-modal w-full p-5 pb-safe rounded-t-3xl space-y-2.5 max-h-[88vh] overflow-y-auto animate-sheet-up">
+            <div class="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-2"></div>
+            <div class="flex justify-between items-center pb-2.5 border-b border-slate-200/70 dark:border-slate-800/80">
+                <h3 class="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                    <i class="fa-solid fa-sliders text-sky-500"></i> เครื่องมือครูและผู้บริหาร
                 </h3>
-                <button onclick="closeMobileToolsModal()" class="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"><i class="fa-solid fa-xmark text-lg"></i></button>
+                <button type="button" onclick="closeMobileToolsModal()" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
             </div>
 
-            <!-- 🔒 ย้ายปุ่มมาครบทั้งหมด และปุ่มบันทึกข้อมูล เข้ามาในเมนูเพื่อความปลอดภัย ไม่หลุดเผลอกด -->
-            <button onclick="closeMobileToolsModal(); fillAllPresent();" class="w-full py-3 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-bold text-xs rounded-xl flex items-center justify-between px-4 transition-all border border-emerald-200/30">
-                <span class="flex items-center gap-2.5"><i class="fa-solid fa-check-double text-emerald-500 text-sm"></i> มาครบทั้งหมด</span>
-                <i class="fa-solid fa-chevron-right text-xs text-slate-400"></i>
-            </button>
-
-            <button onclick="closeMobileToolsModal(); saveAttendanceData();" class="w-full py-3 bg-gradient-to-r from-blue-600 via-indigo-600 to-indigo-700 text-white font-extrabold text-xs rounded-xl flex items-center justify-between px-4 transition-all shadow-premium-md active:scale-[0.98]">
-                <span class="flex items-center gap-2.5"><i class="fa-solid fa-cloud-arrow-up text-white text-sm"></i> บันทึกข้อมูลลงระบบ</span>
-                <i class="fa-solid fa-chevron-right text-xs text-white/70"></i>
-            </button>
-
-            <div class="h-px bg-slate-200/60 dark:bg-slate-800/80 my-1"></div>
-
-            <button onclick="closeMobileToolsModal(); openBatchPrintModal();" class="w-full py-3 bg-purple-50 dark:bg-purple-950/30 text-purple-700 dark:text-purple-300 font-bold text-xs rounded-xl flex items-center justify-between px-4 transition-all">
-                <span class="flex items-center gap-2.5"><i class="fa-solid fa-print text-purple-500"></i> พิมพ์รายงานช่วงวันที่ (Batch Print)</span>
-                <i class="fa-solid fa-chevron-right text-xs text-slate-400"></i>
-            </button>
-
-            <button onclick="closeMobileToolsModal(); exportMonthlyReportToExcel();" class="w-full py-3 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 font-bold text-xs rounded-xl flex items-center justify-between px-4 transition-all">
-                <span class="flex items-center gap-2.5"><i class="fa-solid fa-file-excel text-emerald-500"></i> ส่งออกรายงาน Excel (ประจำเดือน)</span>
-                <i class="fa-solid fa-chevron-right text-xs text-slate-400"></i>
-            </button>
-
-            <button onclick="closeMobileToolsModal(); openStudentMasterModal();" class="w-full py-3 bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 font-bold text-xs rounded-xl flex items-center justify-between px-4 transition-all">
-                <span class="flex items-center gap-2.5"><i class="fa-solid fa-user-gear text-blue-500"></i> จัดการข้อมูลนักเรียน (Admin)</span>
-                <i class="fa-solid fa-chevron-right text-xs text-slate-400"></i>
-            </button>
-
-            <div class="grid grid-cols-2 gap-3 pt-2">
-                <button onclick="toggleDarkMode()" class="py-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-amber-400 font-bold text-xs rounded-xl flex items-center justify-center gap-2">
-                    <i class="fa-solid fa-moon text-sm" id="theme-icon-mobile"></i> <span>โหมดธีม</span>
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+                <button type="button" onclick="closeMobileToolsModal(); fillAllPresent();" class="py-3 px-3 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-bold text-xs rounded-2xl flex items-center justify-center gap-2 border border-emerald-200/60 dark:border-emerald-800/50 active:scale-95 transition-all">
+                    <i class="fa-solid fa-check-double text-emerald-500"></i> <span>มาครบทั้งหมด</span>
                 </button>
-                <button onclick="closeMobileToolsModal(); handleLogout();" class="py-3 bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 font-bold text-xs rounded-xl flex items-center justify-center gap-2">
+                <button type="button" onclick="closeMobileToolsModal(); saveAttendanceData();" class="py-3 px-3 bg-sky-600 text-white font-bold text-xs rounded-2xl flex items-center justify-center gap-2 shadow-sm active:scale-95 transition-all">
+                    <i class="fa-solid fa-cloud-arrow-up"></i> <span>บันทึกข้อมูล</span>
+                </button>
+            </div>
+
+            <div class="space-y-2 pt-1">
+                <a href="dashboard.html" target="_blank" rel="noopener" onclick="closeMobileToolsModal()" class="w-full py-3 px-4 bg-slate-100/80 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-2xl flex items-center justify-between transition-all">
+                    <span class="flex items-center gap-2.5"><i class="fa-solid fa-tv text-cyan-500 w-4 text-center"></i> เปิดหน้าจอ TV Dashboard</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-slate-400"></i>
+                </a>
+
+                <button type="button" onclick="closeMobileToolsModal(); openBatchPrintModal();" class="w-full py-3 px-4 bg-slate-100/80 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-2xl flex items-center justify-between transition-all">
+                    <span class="flex items-center gap-2.5"><i class="fa-solid fa-layer-group text-sky-600 w-4 text-center"></i> พิมพ์รายงานช่วงวันที่ (Batch Print)</span>
+                    <i class="fa-solid fa-chevron-right text-[10px] text-slate-400"></i>
+                </button>
+
+                <button type="button" onclick="closeMobileToolsModal(); exportMonthlyReportToExcel();" class="w-full py-3 px-4 bg-slate-100/80 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-2xl flex items-center justify-between transition-all">
+                    <span class="flex items-center gap-2.5"><i class="fa-solid fa-file-excel text-emerald-500 w-4 text-center"></i> ส่งออกรายงาน Excel (ประจำเดือน)</span>
+                    <i class="fa-solid fa-chevron-right text-[10px] text-slate-400"></i>
+                </button>
+
+                <button type="button" onclick="closeMobileToolsModal(); openStudentMasterModal();" class="w-full py-3 px-4 bg-slate-100/80 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-2xl flex items-center justify-between transition-all">
+                    <span class="flex items-center gap-2.5"><i class="fa-solid fa-user-gear text-slate-500 w-4 text-center"></i> จัดการข้อมูลนักเรียน (Admin)</span>
+                    <i class="fa-solid fa-chevron-right text-[10px] text-slate-400"></i>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 pt-2">
+                <button type="button" onclick="toggleDarkMode()" class="py-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-amber-400 font-semibold text-xs rounded-2xl flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-moon text-sm" id="theme-icon-mobile"></i> <span>สลับธีมสี</span>
+                </button>
+                <button type="button" onclick="closeMobileToolsModal(); handleLogout();" class="py-3 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 font-semibold text-xs rounded-2xl flex items-center justify-center gap-2">
                     <i class="fa-solid fa-right-from-bracket text-sm"></i> <span>ออกจากระบบ</span>
                 </button>
             </div>
         </div>
     </div>
 
-    <footer class="no-print bg-white/40 dark:bg-slate-900/10 border-t border-slate-200/40 dark:border-slate-900/40 py-6 text-center text-xs font-semibold text-slate-400 dark:text-slate-500 mt-12 transition-all">
-        <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3 font-medium">
+    <!-- Footer -->
+    <footer class="no-print border-t border-slate-200/60 dark:border-slate-800/70 py-4 text-xs font-medium text-slate-400 dark:text-slate-500 mt-2 mb-16 md:mb-0">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
             <p>© 2026 โรงเรียนบ้านกาหยี สพป.ปัตตานี เขต 1. All Rights Reserved.</p>
-            <div class="flex items-center gap-2 bg-slate-200/50 dark:bg-slate-800/40 px-3.5 py-2 rounded-xl border border-slate-300/30 dark:border-slate-700/30 text-[11px]">
-                <span class="text-slate-400">System Developed by</span>
-                <span class="font-extrabold text-slate-700 dark:text-slate-200 flex items-center gap-1">
-                    <i class="fa-solid fa-terminal text-blue-500 text-[10px]"></i> haris-sulong
+            <div class="flex items-center gap-2 bg-white/70 dark:bg-slate-900/60 px-3 py-1.5 rounded-xl border border-slate-200/70 dark:border-slate-800 text-[11px]">
+                <span class="text-slate-400">E-Attendance v.3 • Developed by</span>
+                <span class="font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1">
+                    <i class="fa-solid fa-terminal text-sky-500 text-[10px]"></i> haris-sulong
                 </span>
             </div>
         </div>
     </footer>
-
-    <script>
-        function syncMobileDate(val) {
-            if (!val) return;
-            const recordDateInput = document.getElementById('record-date');
-            if (recordDateInput) {
-                recordDateInput.value = val;
-            }
-            if (typeof loadAttendanceData === 'function') loadAttendanceData();
-            if (typeof updateThaiDateDisplay === 'function') updateThaiDateDisplay(val);
-        }
-
-        function updateThaiDateDisplay(dateValue) {
-            const displayEl = document.getElementById('thai-date-text');
-            const printHeaderEl = document.getElementById('print-thai-date-header');
-            const mobileBtnText = document.getElementById('mobile-date-btn-text');
-            const mobileDateInput = document.getElementById('mobile-record-date');
-            
-            if (!dateValue) return;
-            if (mobileDateInput && mobileDateInput.value !== dateValue) mobileDateInput.value = dateValue;
-            
-            const parts = dateValue.split('-');
-            if (parts.length === 3) {
-                const year = parseInt(parts[0]);
-                const month = parseInt(parts[1]) - 1;
-                const day = parseInt(parts[2]);
-                
-                const localDate = new Date(year, month, day);
-                const options = { year: 'numeric', month: 'long', day: 'numeric' };
-                const fullThaiDate = localDate.toLocaleDateString('th-TH', options);
-                
-                if (displayEl) displayEl.innerText = fullThaiDate;
-                
-                const daysName = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
-                const thaiMonths = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
-                const thaiMonthsShort = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
-                
-                const txtDay = daysName[localDate.getDay()];
-                const txtMonth = thaiMonths[month];
-                const txtYear = year + 543;
-
-                if (printHeaderEl) {
-                    printHeaderEl.innerText = `วัน ${txtDay} ที่ ${day} เดือน ${txtMonth} พ.ศ. ${txtYear}`;
-                }
-                if (mobileBtnText) {
-                    mobileBtnText.innerText = `${day} ${thaiMonthsShort[month]} ${(txtYear).toString().slice(-2)}`;
-                }
-            }
-        }
-
-        document.addEventListener("DOMContentLoaded", () => {
-            function updateLiveClock() {
-                const timeEl = document.getElementById('live-time');
-                const dateEl = document.getElementById('live-date');
-                if (!timeEl || !dateEl) return;
-
-                const now = new Date();
-                timeEl.innerText = now.toLocaleTimeString('th-TH', { hour12: false });
-                
-                const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-                dateEl.innerText = now.toLocaleDateString('th-TH', options);
-            }
-            setInterval(updateLiveClock, 1000);
-            updateLiveClock();
-
-            const dateInput = document.getElementById('record-date');
-            if (dateInput) {
-                if (!dateInput.value) {
-                    const today = new Date().toISOString().split('T')[0];
-                    dateInput.value = today;
-                }
-                updateThaiDateDisplay(dateInput.value);
-            }
-
-            if (typeof firebase === 'undefined' || !firebase.auth) {
-                triggerLoadStatistics();
-            }
-        });
-
-        function triggerLoadStatistics() {
-            if (typeof loadStudentMasterDataFromServer === 'function') {
-                loadStudentMasterDataFromServer();
-            } else if (typeof loadAttendanceData === 'function') {
-                loadAttendanceData();
-            }
-        }
-    </script>
 
     <script src="app.js"></script>
 </body>
