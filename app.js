@@ -280,12 +280,16 @@ function syncThemeIcons() {
     const dark = isDarkMode();
     const desktopIcon = document.getElementById('theme-icon');
     const mobileIcon = document.getElementById('theme-icon-mobile');
+    const metaTheme = document.getElementById('meta-theme-color');
 
     if (desktopIcon) {
         desktopIcon.className = dark ? 'fa-solid fa-sun text-sm text-amber-400' : 'fa-solid fa-moon text-sm text-slate-600';
     }
     if (mobileIcon) {
         mobileIcon.className = dark ? 'fa-solid fa-sun text-sm text-amber-400' : 'fa-solid fa-moon text-sm text-slate-600';
+    }
+    if (metaTheme) {
+        metaTheme.setAttribute('content', dark ? '#090d16' : '#f8fafc');
     }
 }
 
@@ -1980,10 +1984,97 @@ function printBatchReportPDF() {
 }
 
 // =========================================================
-// 16. Bootstrap & Global Event Listeners
+// 16. PWA Service Worker & Install Prompt Support
+// =========================================================
+let deferredInstallPrompt = null;
+
+function isIOSDevice() {
+    if (typeof navigator === 'undefined' || !navigator.userAgent) return false;
+    return /iphone|ipad|ipod/i.test(navigator.userAgent);
+}
+
+function isStandalonePWA() {
+    if (typeof window === 'undefined') return false;
+    return Boolean(
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+        (typeof navigator !== 'undefined' && navigator.standalone === true)
+    );
+}
+
+function showInstallButtons(visible) {
+    const desktopBtn = document.getElementById('btn-install-pwa-desktop');
+    const mobileBtn = document.getElementById('btn-install-pwa-mobile');
+
+    if (desktopBtn) {
+        if (visible) {
+            desktopBtn.classList.remove('hidden');
+            desktopBtn.classList.add('md:inline-flex');
+        } else {
+            desktopBtn.classList.add('hidden');
+            desktopBtn.classList.remove('md:inline-flex');
+        }
+    }
+    if (mobileBtn) {
+        mobileBtn.classList.toggle('hidden', !visible);
+    }
+}
+
+function promptInstallPWA() {
+    if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        deferredInstallPrompt.userChoice
+            .then((choice) => {
+                if (choice && choice.outcome === 'accepted') {
+                    showToast('success', 'กำลังติดตั้งแอป', 'เพิ่มทางลัดสถิติการมาเรียนลงบนหน้าจอแล้ว');
+                    showInstallButtons(false);
+                }
+                deferredInstallPrompt = null;
+            })
+            .catch(() => {});
+        return;
+    }
+
+    if (isIOSDevice() && !isStandalonePWA()) {
+        showToast('info', 'วิธีติดตั้งบน iPhone / iPad', 'แตะปุ่ม "แชร์" (Share) ด้านล่าง แล้วเลือก "เพิ่มไปยังหน้าจอโฮม"', 7000);
+        return;
+    }
+
+    showToast('info', 'การติดตั้งแอป / สร้างทางลัด', 'เปิดเมนูเบราว์เซอร์ (⋮) แล้วเลือก "ติดตั้งและสร้างทางลัด -> ติดตั้ง"', 6000);
+}
+
+function initPWA() {
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && window.location && window.location.protocol !== 'file:') {
+        navigator.serviceWorker.register('./sw.js', { scope: './' })
+            .then((reg) => console.log('PWA Service Worker registered:', reg.scope))
+            .catch((err) => console.warn('Service Worker registration warning:', err));
+    }
+
+    if (isIOSDevice() && !isStandalonePWA()) {
+        const mobileBtn = document.getElementById('btn-install-pwa-mobile');
+        if (mobileBtn) mobileBtn.classList.remove('hidden');
+    }
+
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            showInstallButtons(true);
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            showInstallButtons(false);
+            showToast('success', 'ติดตั้งแอปสำเร็จ', 'สามารถเปิดใช้งานจากไอคอนบนหน้าจอได้ทันที');
+        });
+    }
+}
+
+// =========================================================
+// 17. Bootstrap & Global Event Listeners
 // =========================================================
 document.addEventListener('DOMContentLoaded', () => {
     syncThemeIcons();
+    initPWA();
 
     if (window.location && window.location.protocol === 'file:') {
         const protocolBanner = document.getElementById('protocol-warning-banner');

@@ -1,0 +1,62 @@
+{
+  "id": "./",
+  "name": "สถิติการมาเรียน โรงเรียนบ้านกาหยี",
+  "short_name": "สถิติการมาเรียน",
+  "description": "ระบบสารสนเทศบันทึกสถิติการมาเรียน โรงเรียนบ้านกาหยี สพป.ปัตตานี เขต 1",
+  "lang": "th",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f8fafc",
+  "theme_color": "#0284c7",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "บันทึกสถิติการมาเรียน",
+      "short_name": "เช็คชื่อ",
+      "description": "เปิดหน้าตารางบันทึกสถิติการมาเรียนประจำวัน",
+      "url": "./index.html",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "TV Dashboard",
+      "short_name": "TV Board",
+      "description": "เปิดหน้าจอแสดงสถิติการมาเรียนแบบ Real-time",
+      "url": "./dashboard.html",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

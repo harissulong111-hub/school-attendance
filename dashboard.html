@@ -4,7 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>TV Dashboard v.3 - ระบบสถิติการมาเรียนโรงเรียนบ้านกาหยี</title>
-    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" id="meta-theme-color" content="#f8fafc">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="สถิติการมาเรียน">
 
     <!-- Anti-FOUC Theme Init -->
     <script>
@@ -240,6 +247,10 @@
             if (icon) {
                 icon.className = dark ? 'fa-solid fa-sun text-base text-amber-400' : 'fa-solid fa-moon text-base text-slate-600';
             }
+            const metaTheme = document.getElementById('meta-theme-color');
+            if (metaTheme) {
+                metaTheme.setAttribute('content', dark ? '#090d16' : '#f8fafc');
+            }
         }
 
         function toggleTVDarkMode() {
@@ -454,6 +465,10 @@
         startDigitalClockAndDate();
         listenToMasterSetup();
         listenToLiveStats();
+
+        if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
+            navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+        }
     </script>
 </body>
 </html>
